@@ -1,0 +1,113 @@
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--border:#334155;--text:#f8fafc;--muted:#94a3b8;--primary:#3b82f6;--accent:#f59e0b;--success:#10b981;--danger:#ef4444}
+  *{box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+  body{background:var(--bg);color:var(--text);margin:0;padding:16px;display:flex;justify-content:center}
+  .container{width:100%;max-width:940px}
+  h1{text-align:center;font-size:1.4rem;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:15px;margin-bottom:14px}
+  .card h2{font-size:.9rem;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border);color:var(--accent);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  label{display:block;font-size:.76rem;color:var(--muted);margin-bottom:3px}
+  input,select{width:100%;padding:7px 9px;border-radius:6px;border:1px solid var(--border);background:#0f172a;color:var(--text);font-size:.88rem}
+  table{width:100%;border-collapse:collapse;font-size:.84rem}
+  th{text-align:left;color:var(--muted);padding:6px;border-bottom:1px solid var(--border)}
+  td{padding:5px;border-bottom:1px solid rgba(51,65,85,.5)}
+  .res-ik{font-weight:700;color:var(--accent)}
+  button{padding:10px 14px;border:none;border-radius:6px;font-size:.88rem;font-weight:600;cursor:pointer}
+  .btn-add{background:#334155;color:#fff;padding:5px 10px;font-size:.78rem}
+  .btn-del{background:rgba(239,68,68,.2);color:var(--danger);padding:5px 9px}
+  .btn-group{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .btn-primary{background:var(--primary);color:#fff}
+  .btn-pdf{background:var(--success);color:#064e3b}
+  .summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .sum-box{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center}
+  .sum-val{font-size:1.25rem;font-weight:700;margin:4px 0}
+  @media print{body{background:#fff;color:#000}.no-print{display:none!important}#memorialPrint{display:block!important}}
+  #memorialPrint{display:none}
+</style>
+
+<div class="container no-print">
+  <h1>Calculadora de Curto-Circuito BT (NBR 5410)</h1>
+  <div class="card">
+    <h2>Identificacao (PDF)</h2>
+    <div class="grid-2">
+      <div><label>Projeto</label><input id="projNome" placeholder="Ex: Trafo 112,5 kVA"></div>
+      <div><label>Responsavel Tecnico</label><input id="projResp" placeholder="Ex: Eng. Ailton - CREA"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>1. Transformador</h2>
+    <div class="grid-4">
+      <div><label>Sistema</label><select id="sistema" onchange="calcular()"><option value="220" selected>127 / 220 V</option><option value="380">220 / 380 V</option></select></div>
+      <div><label>Potencia (kVA)</label><input id="potencia" value="112.5" oninput="calcular()"></div>
+      <div><label>Impedancia Z (%)</label><input id="impedancia" value="4.0" oninput="calcular()"></div>
+      <div><label>cos phi Curto</label><input id="cosphi" value="0.40" oninput="calcular()"></div>
+    </div>
+  </div>
+  <div class="summary-grid">
+    <div class="sum-box"><small>Nominal (In)</small><div class="sum-val" id="resIn">--</div></div>
+    <div class="sum-box"><small>Bornes (Ik0)</small><div class="sum-val" id="resIk0">--</div><small id="resIk0A">--</small></div>
+    <div class="sum-box"><small>Resistencia Total</small><div class="sum-val" style="color:#f59e0b" id="resRtotal">--</div></div>
+    <div class="sum-box"><small>Curto Min. Fim (F-N)</small><div class="sum-val" style="color:#10b981" id="resImin">--</div><small id="resIminSub">--</small></div>
+  </div>
+  <div class="card">
+    <h2><span>2. Trechos em Cascata (Cobre)</span><button type="button" class="btn-add" onclick="addTrecho('Novo Trecho',20,10,1)">+ Adicionar Trecho</button></h2>
+    <table>
+      <thead><tr><th>Trecho</th><th>Dist. Simples (m)</th><th>Secao (mm2)</th><th>Cabos/Fase</th><th>R (Ida+Volta)</th><th>Ik (kA)</th><th>Icu Min</th><th></th></tr></thead>
+      <tbody id="listaTrechos"></tbody>
+    </table>
+  </div>
+  <div class="btn-group">
+    <button type="button" class="btn-primary" onclick="calcular()">Recalcular</button>
+    <button type="button" class="btn-pdf" onclick="gerarPDF()">Gerar Memorial PDF</button>
+  </div>
+</div>
+
+<div id="memorialPrint">
+  <h2>MEMORIAL DE CALCULO DE CURTO-CIRCUITO BT (NBR 5410)</h2>
+  <p><b>Projeto:</b> <span id="pProj"></span> | <b>Responsavel:</b> <span id="pResp"></span></p>
+  <p><b>Trafo:</b> <span id="pTrafo"></span></p>
+  <table border="1" cellpadding="6" cellspacing="0" width="100%">
+    <thead><tr><th>Trecho</th><th>Dist. Simples</th><th>Ida+Volta</th><th>Cabo</th><th>R Trecho</th><th>Ik (kA)</th><th>Icu Min</th></tr></thead>
+    <tbody id="pTabela"></tbody>
+  </table>
+  <p id="pFim" style="margin-top:14px;font-size:11pt"></p>
+</div>
+
+<script>
+const S_LIST=[1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300];let EXP={};
+const num=(v,d)=>{const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?d:n};
+const fmt=(n,c)=>n.toFixed(c).replace('.',',');
+const icu=ik=>([3,4.5,6,10,15,25,35,50,65,85,100].find(p=>p>=ik)||'>100')+' kA';
+function addTrecho(nm,ds,sc,cb){
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td><input class="t-nome" value="${nm}" oninput="calcular()"></td><td><input class="t-dist" value="${ds}" oninput="calcular()"></td><td><select class="t-sec" onchange="calcular()">${S_LIST.map(s=>`<option value="${s}" ${s===sc?'selected':''}>${fmt(s,s%1?1:0)} mm2</option>`).join('')}</select></td><td><input class="t-cabos" value="${cb}" oninput="calcular()"></td><td class="t-r">--</td><td class="res-ik t-ik">--</td><td class="t-icu">--</td><td><button type="button" class="btn-del" onclick="if(document.querySelectorAll('#listaTrechos tr').length>1){this.closest('tr').remove();calcular()}">X</button></td>`;
+  document.getElementById('listaTrechos').appendChild(tr);calcular();
+}
+function calcular(){
+  const U=num(sistema.value,220),U0=U===220?127:220,S=num(potencia.value,112.5),Z=Math.max(num(impedancia.value,4),0.1),fp=num(cosphi.value,0.4);
+  const In=(S*1000)/(1.73205*U),Ik0=In/(Z/100),Ik0k=Ik0/1000;
+  resIn.innerText=fmt(In,1)+' A';resIk0.innerText=fmt(Ik0k,2)+' kA';resIk0A.innerText=Math.round(Ik0)+' A';
+  const K=U===220?12.7:22,C1=U===220?162:484,C2=U===220?57:100;let ikA=Ik0k,rT=0,arr=[];
+  document.querySelectorAll('#listaTrechos tr').forEach((r,i)=>{
+    const nm=r.querySelector('.t-nome').value||`Trecho ${i+1}`,dS=num(r.querySelector('.t-dist').value,0),dIV=dS*2,sc=num(r.querySelector('.t-sec').value,2.5),cb=Math.max(Math.floor(num(r.querySelector('.t-cabos').value,1)),1),st=sc*cb;
+    const rt=(0.0224*dIV)/st;rT+=rt;
+    const ik=K/Math.sqrt((C1/(ikA*ikA))+((C2*fp*dS)/(ikA*st))+((5*dS*dS)/(st*st))),ic=icu(ik);
+    r.querySelector('.t-r').innerText=fmt(rt,5)+' Ohm';r.querySelector('.t-ik').innerText=fmt(ik,2)+' kA';r.querySelector('.t-icu').innerText=ic;
+    arr.push({nm,dS,dIV,sc,cb,rt,ik,ic});ikA=ik;
+  });
+  const im=rT>0?U0/rT:0;
+  resRtotal.innerText=fmt(rT,5)+' Ohm';resImin.innerText=Math.round(im)+' A';resIminSub.innerText=`Uo (${U0} V) / ${fmt(rT,5)} Ohm`;
+  EXP={U,U0,S,Z,fp,In,Ik0k,Ik0,rT,im,arr};
+}
+function gerarPDF(){
+  calcular();const d=EXP;
+  pProj.innerText=projNome.value||'Nao informado';pResp.innerText=projResp.value||'Nao informado';
+  pTrafo.innerText=`${d.U===220?'127/220V':'220/380V'} | ${fmt(d.S,1)} kVA | Z=${fmt(d.Z,1)}% | In=${fmt(d.In,1)}A | Ik0=${fmt(d.Ik0k,2)}kA`;
+  pTabela.innerHTML=d.arr.map(t=>`<tr><td>${t.nm}</td><td>${fmt(t.dS,1)}m</td><td>${fmt(t.dIV,1)}m</td><td>${t.cb}x${fmt(t.sc,t.sc%1?1:0)}mm2</td><td>${fmt(t.rt,5)} Ohm</td><td><b>${fmt(t.ik,2)} kA</b></td><td>${t.ic}</td></tr>`).join('');
+  pFim.innerHTML=`<b>Resistencia Total (Ida+Volta):</b> ${fmt(d.rT,5)} Ohm | <b>Curto Minimo Fim de Linha (F-N):</b> ${Math.round(d.im)} A`;
+  window.print();
+}
+addTrecho('Trafo - QGBT',10,240,1);addTrecho('QGBT - Quadro Interno',30,35,1);addTrecho('Quadro Interno - Tomada',25,2.5,1);
+</script>
